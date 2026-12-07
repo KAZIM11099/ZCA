@@ -25,6 +25,10 @@ const navItems = [
 
 const orderStatuses = ['PENDING', 'CONFIRMED', 'IN_PRODUCTION', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
 
+export function getSectionPayload(loadedData, section) {
+  return loadedData?.section === section ? loadedData.payload : null;
+}
+
 function Panel({ title, children, actions }) {
   return (
     <section className="rounded-card border-2 border-ink bg-cream p-5 shadow-soft md:p-7">
@@ -193,7 +197,7 @@ export default function AdminDashboard() {
   const navigate = useNavigate();
   const showToast = useToast();
   const [user, setUser] = useState(null);
-  const [data, setData] = useState(null);
+  const [loadedData, setLoadedData] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -226,6 +230,7 @@ export default function AdminDashboard() {
   const requestSequence = useRef(0);
 
   const section = location.pathname.replace(/\/+$/, '').split('/')[2] || 'overview';
+  const data = getSectionPayload(loadedData, section);
   const collections = section === 'collections'
     ? [...(data?.items || [])].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')))
     : [];
@@ -264,7 +269,7 @@ export default function AdminDashboard() {
           })
           : [];
       if (sequence !== requestSequence.current) return;
-      setData(payload);
+      setLoadedData({ section, payload });
       if (section === 'hero') {
         setHeaderAnnouncementText(payload.announcements?.[0]?.text || '');
       }
@@ -1342,9 +1347,10 @@ function CollectionRow({ collection, products, busy, act, setError }) {
 
 function ProductReviewRow({ review, busy, act }) {
   const [status, setStatus] = useState(review.status);
+  const product = review.product;
   return (
     <tr className="border-b border-ink/10 align-top">
-      <td className="px-3 py-3"><Link to={`/product/${review.product.slug}`} className="font-semibold text-orange underline">{review.product.name}</Link><p className="mt-1 text-xs text-charcoal">{new Date(review.createdAt).toLocaleDateString()}</p></td>
+      <td className="px-3 py-3">{product?.slug ? <Link to={`/product/${product.slug}`} className="font-semibold text-orange underline">{product.name || 'View product'}</Link> : <span>{product?.name || 'Product unavailable'}</span>}<p className="mt-1 text-xs text-charcoal">{new Date(review.createdAt).toLocaleDateString()}</p></td>
       <td className="px-3 py-3"><strong>{review.reviewerName}</strong><br /><a className="text-xs text-orange underline" href={`mailto:${review.reviewerEmail}`}>{review.reviewerEmail}</a></td>
       <td className="max-w-md px-3 py-3"><span className="text-amber-600" aria-label={`${review.rating} out of 5 stars`}>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</span><p className="mt-2 whitespace-pre-wrap">{review.comment}</p></td>
       <td className="px-3 py-3">{review.status}</td>
