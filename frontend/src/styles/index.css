@@ -256,6 +256,7 @@
     outline: none; border-color: var(--cargo); box-shadow: 0 0 0 3px rgb(181 154 98 / 0.35);
   }
   .shop-filters {
+    position: relative; z-index: 10;
     background: linear-gradient(90deg, transparent, rgb(216 200 164 / 0.12), transparent);
   }
   .shop-filter-control { display: block; }
@@ -311,7 +312,7 @@
   .shop-pagination__page.is-active { border-color: var(--cargo); background: var(--cargo); color: var(--chalk); }
   .shop-pagination__arrow { border-color: var(--brass-deep); font-size: 1rem; }
   .shop-pagination__arrow:disabled { cursor: not-allowed; opacity: 0.3; }
-  @media (max-width: 639px) {
+  @media (max-width: 1023px) {
     .shop-filters { padding-block: 1rem; }
     .shop-filters .atelier-dropdown__menu {
       position: static; margin-top: 0.45rem;
