@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, getData } from '../lib/api.js';
 import { useCart } from '../context/CartContext.jsx';
 import { calculateCustomDesignPricePaisa, customColors } from '../lib/customDesign.js';
@@ -28,13 +28,17 @@ const locations = [
   ['back', 'Back'],
   ['both', 'Both sides'],
 ];
+let pendingDesignSave = null;
 
 export default function Customize() {
   const { productId } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const { addItem, replaceItem } = useCart();
   const showToast = useToast();
   const customizeStarted = useRef(false);
+  const pendingDesignSaveRef = useRef(null);
+  const pendingSaveStartedRef = useRef(false);
   const [searchParams] = useSearchParams();
   const editKey = searchParams.get('edit');
   const [products, setProducts] = useState([]);
@@ -69,8 +73,6 @@ export default function Customize() {
   const [previewSide, setPreviewSide] = useState('front');
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [loginRequired, setLoginRequired] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -111,19 +113,66 @@ export default function Customize() {
     getData('/custom-products')
       .then((items) => {
         setProducts(items);
-        const initial = items.find((item) => String(item.id) === productId || item.slug === productId) || items[0] || null;
+        const pending = pendingDesignSaveRef.current;
+        const initial = items.find((item) => pending && String(item.id) === String(pending.customProductId))
+          || items.find((item) => String(item.id) === productId || item.slug === productId)
+          || items[0]
+          || null;
         setProduct(initial);
         const colors = initial?.colors?.length ? initial.colors : customColors;
-        setSelection((current) => ({
-          ...current,
-          color: colors.some((color) => color.name === current.color) ? current.color : colors[0].name,
-        }));
+        const savedDesign = pending?.design;
+        if (savedDesign) {
+          setDesign((current) => ({ ...current, ...savedDesign }));
+          setSelection((current) => ({
+            ...current,
+            color: colors.some((item) => item.name === savedDesign.color) ? savedDesign.color : colors[0].name,
+            size: initial && availableSizes(initial.garmentType).includes(savedDesign.size) ? savedDesign.size : 'M',
+          }));
+          setXsMeasurements({
+            length: savedDesign.xsMeasurements?.length != null ? String(savedDesign.xsMeasurements.length) : '',
+            chest: savedDesign.xsMeasurements?.chest != null ? String(savedDesign.xsMeasurements.chest) : '',
+          });
+          setRightsConfirmed(Boolean(savedDesign.rightsConfirmed));
+          setPreviewSide(pending.previewSide || (savedDesign.imagePlacement === 'front' || savedDesign.textPlacement === 'back' ? 'back' : 'front'));
+        } else {
+          setSelection((current) => ({
+            ...current,
+            color: colors.some((color) => color.name === current.color) ? current.color : colors[0].name,
+          }));
+        }
       })
       .catch(() => setError('Custom garments could not be loaded. Please try again.'));
   }, [productId]);
 
   useEffect(() => {
-    if (!product || !editKey) return;
+    if (!pendingDesignSaveRef.current && pendingDesignSave) {
+      pendingDesignSaveRef.current = pendingDesignSave;
+      pendingDesignSave = null;
+    }
+    const pending = pendingDesignSaveRef.current;
+    if (!pending || pendingSaveStartedRef.current) return;
+    pendingSaveStartedRef.current = true;
+    setBusy(true);
+    api.post('/account/designs', { customProductId: pending.customProductId, design: pending.design })
+      .then(() => {
+        const message = 'Design saved to your account. You can find it under My designs.';
+        showToast(message, 'success');
+      })
+      .catch((requestError) => {
+        if (requestError.response?.status === 401) {
+          pendingDesignSave = pending;
+          navigate(`/login?returnTo=${encodeURIComponent(`${location.pathname}${location.search}`)}`, { replace: true });
+          return;
+        }
+        const message = requestError.response?.data?.error?.message || 'Unable to save this design.';
+        setError(message);
+        showToast(message, 'error');
+      })
+      .finally(() => setBusy(false));
+  }, [location.pathname, location.search, navigate, showToast]);
+
+  useEffect(() => {
+    if (!product || !editKey || pendingDesignSaveRef.current) return;
     const storageKey = `zavikoo-design-edit:${editKey}`;
     try {
       const savedDesign = JSON.parse(window.sessionStorage.getItem(storageKey) || 'null');
@@ -176,7 +225,6 @@ export default function Customize() {
         ? current.size
         : 'M',
     }));
-    setNotice('');
     setError('');
   };
 
@@ -210,7 +258,6 @@ export default function Customize() {
       setDesign((current) => ({ ...current, imageData: String(reader.result || ''), imagePlacement: 'back' }));
       setPreviewSide('back');
       setError('');
-      setNotice('');
     };
     reader.onerror = () => {
       const message = 'We could not read this image. Please choose another file.';
@@ -235,8 +282,6 @@ export default function Customize() {
 
   const validateDesign = () => {
     setError('');
-    setNotice('');
-    setLoginRequired(false);
     if (!design.text.trim() && !design.imageData) {
       const message = 'Add design text or upload an image before continuing.';
       setError(message);
@@ -267,13 +312,15 @@ export default function Customize() {
     setBusy(true);
     try {
       await api.post('/account/designs', { customProductId: product.id, design: designPayload() });
-      setNotice('Design saved to your account. You can find it under My designs.');
+      showToast('Design saved to your account. You can find it under My designs.', 'success');
     } catch (requestError) {
       if (requestError.response?.status === 401) {
-        setLoginRequired(true);
-        const message = 'Sign in to save this design to your account.';
-        setError(message);
-        showToast(message, 'error');
+        pendingDesignSave = {
+          customProductId: product.id,
+          design: designPayload(),
+          previewSide,
+        };
+        navigate(`/login?returnTo=${encodeURIComponent(`${location.pathname}${location.search}`)}`, { replace: true });
       } else {
         const message = requestError.response?.data?.error?.message || 'Unable to save this design.';
         setError(message);
@@ -317,14 +364,6 @@ export default function Customize() {
       />
 
       <section className="page pb-24 md:pb-32">
-        {loginRequired && (
-          <div className="mb-6 flex flex-wrap items-center gap-3 text-[0.9375rem]">
-            <Link to="/login?returnTo=%2Fcustomize" className="font-semibold underline underline-offset-4">Sign in</Link>
-            <span className="text-stone">or</span>
-            <Link to="/register?returnTo=%2Fcustomize" className="font-semibold underline underline-offset-4">Create an account</Link>
-          </div>
-        )}
-
         {!product ? (
           <div className="border border-dashed border-ink/25 bg-chalk p-10 text-stone">
             {products.length ? 'Choose a garment to begin.' : 'Custom garments are not available yet.'}
