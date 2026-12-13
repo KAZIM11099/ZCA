@@ -67,7 +67,6 @@
     translate 760ms cubic-bezier(.2,.7,.2,1),
     scale 900ms cubic-bezier(.2,.7,.2,1);
   transition-delay: var(--scroll-reveal-delay, 0ms);
-  will-change: opacity, translate, scale;
 }
 
 [data-scroll-reveal="hero"] {
@@ -127,7 +126,6 @@
   opacity: 1;
   translate: 0 0;
   scale: 1;
-  will-change: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {

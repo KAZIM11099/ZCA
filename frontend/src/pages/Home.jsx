@@ -46,6 +46,9 @@ function HeroImageShift({ images }) {
     let width = 0;
     let height = 0;
     let frame = 0;
+    let transitionTimer = 0;
+    let scrollTimer = 0;
+    let removeScrollListener = null;
     let active = 0;
     let transitionStarted = 0;
     let previousImage = null;
@@ -131,6 +134,7 @@ function HeroImageShift({ images }) {
         return;
       }
 
+      if (transitionStarted > now) return;
       if (!transitionStarted) transitionStarted = now;
       const elapsed = now - transitionStarted;
       const cycle = Math.min(1, elapsed / 2200);
@@ -171,11 +175,33 @@ function HeroImageShift({ images }) {
       nextImage = awaitableImages[1] || awaitableImages[0];
       resize();
       firstFrame = false;
+      if (media.matches || awaitableImages.length < 2) return;
       const animate = (now) => {
         if (!running) return;
         draw(now);
+        if (transitionStarted > now) {
+          frame = 0;
+          transitionTimer = window.setTimeout(() => {
+            transitionTimer = 0;
+            if (running) frame = window.requestAnimationFrame(animate);
+          }, transitionStarted - now);
+          return;
+        }
         frame = window.requestAnimationFrame(animate);
       };
+      const onScroll = () => {
+        if (frame) window.cancelAnimationFrame(frame);
+        frame = 0;
+        window.clearTimeout(transitionTimer);
+        transitionTimer = 0;
+        window.clearTimeout(scrollTimer);
+        scrollTimer = window.setTimeout(() => {
+          scrollTimer = 0;
+          if (running && !frame) frame = window.requestAnimationFrame(animate);
+        }, 140);
+      };
+      window.addEventListener('scroll', onScroll, { passive: true });
+      removeScrollListener = () => window.removeEventListener('scroll', onScroll);
       frame = window.requestAnimationFrame(animate);
     }).catch(() => undefined);
 
@@ -185,6 +211,9 @@ function HeroImageShift({ images }) {
     return () => {
       running = false;
       window.cancelAnimationFrame(frame);
+      window.clearTimeout(transitionTimer);
+      window.clearTimeout(scrollTimer);
+      removeScrollListener?.();
       observer.disconnect();
       window.removeEventListener('resize', resize);
     };
