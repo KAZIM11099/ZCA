@@ -355,7 +355,7 @@
   .photo > img { width: 100%; height: 100%; object-fit: cover; filter: saturate(0.78) contrast(1.05) brightness(0.97); transition: transform 1.1s var(--ease); }
   .hero-photo { isolation: isolate; background: var(--cargo); perspective: 1200px; }
   .hero-photo > img { z-index: 0; }
-  .hero-image-shift { z-index: 1; display: block; object-fit: cover; transform: translateZ(0); }
+  .hero-image-shift { z-index: 1; display: block; transform: translateZ(0); }
   .hero-photo::after { z-index: 2; }
   .photo::after {
     content: ''; position: absolute; inset: 0; pointer-events: none;

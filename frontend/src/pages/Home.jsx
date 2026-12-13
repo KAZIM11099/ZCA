@@ -42,19 +42,27 @@ function HeroImageShift({ images }) {
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
     const context = canvas.getContext('2d');
+    if (!context) {
+      console.error('Could not create the homepage hero canvas context.');
+      return undefined;
+    }
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
     let width = 0;
     let height = 0;
+    let columns = 0;
+    let rows = 0;
+    let tiles = [];
     let frame = 0;
     let transitionTimer = 0;
     let scrollTimer = 0;
     let removeScrollListener = null;
+    let removeMediaListener = null;
     let active = 0;
     let transitionStarted = 0;
     let previousImage = null;
     let nextImage = null;
     let running = true;
-    let firstFrame = true;
+    let lastFrame = 0;
 
     const loadImage = (source) => new Promise((resolve, reject) => {
       const image = new Image();
@@ -69,17 +77,6 @@ function HeroImageShift({ images }) {
       return clamped * clamped * (3 - 2 * clamped);
     };
 
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-      width = rect.width;
-      height = rect.height;
-      canvas.width = Math.round(width * pixelRatio);
-      canvas.height = Math.round(height * pixelRatio);
-      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-      draw(performance.now());
-    };
-
     const crop = (image) => {
       const sourceRatio = image.naturalWidth / image.naturalHeight;
       const targetRatio = width / height;
@@ -91,35 +88,62 @@ function HeroImageShift({ images }) {
       return { x: 0, y: (image.naturalHeight - sourceHeight) / 2, w: image.naturalWidth, h: sourceHeight };
     };
 
-    const drawWaveTile = (image, column, row, columns, rows, progress) => {
-      const source = crop(image);
+    const buildTiles = () => {
+      columns = width < 600 ? 21 : 30;
+      rows = width < 600 ? 27 : 30;
       const tileWidth = width / columns;
       const tileHeight = height / rows;
-      const left = column * tileWidth;
-      const top = row * tileHeight;
-      const centerX = left + tileWidth / 2;
-      const centerY = top + tileHeight / 2;
+      tiles = Array.from({ length: columns * rows }, (_, index) => {
+        const column = index % columns;
+        const row = Math.floor(index / columns);
+        return {
+          column,
+          row,
+          left: column * tileWidth,
+          top: row * tileHeight,
+          width: tileWidth,
+          height: tileHeight,
+          centerX: (column + 0.5) * tileWidth,
+          centerY: (row + 0.5) * tileHeight,
+          horizontalPosition: column / Math.max(1, columns - 1),
+          rowWave: Math.sin(row / Math.max(1, rows - 1) * Math.PI) * 0.055,
+        };
+      });
+    };
+
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      width = rect.width;
+      height = rect.height;
+      canvas.width = Math.round(width * pixelRatio);
+      canvas.height = Math.round(height * pixelRatio);
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      if (width && height) buildTiles();
+      draw(performance.now());
+    };
+
+    const drawWaveTile = (image, source, tile, progress) => {
       const wave = Math.sin(progress * Math.PI);
       const gap = 0.8;
-
       context.save();
-      context.translate(centerX, centerY);
-      context.rotate((column + row) % 2 ? wave * 0.24 : -wave * 0.24);
-      context.scale(1 + Math.sin(progress * Math.PI) * 0.12, 1 + Math.sin(progress * Math.PI) * 0.12);
-      context.translate(-centerX, -centerY);
+      context.translate(tile.centerX, tile.centerY);
+      context.rotate((tile.column + tile.row) % 2 ? wave * 0.24 : -wave * 0.24);
+      context.scale(1 + wave * 0.12, 1 + wave * 0.12);
+      context.translate(-tile.centerX, -tile.centerY);
       context.shadowColor = `rgba(10, 12, 8, ${wave * 0.32})`;
       context.shadowBlur = wave * 16;
       context.shadowOffsetY = wave * 10;
       context.drawImage(
         image,
-        source.x + source.w * column / columns,
-        source.y + source.h * row / rows,
+        source.x + source.w * tile.column / columns,
+        source.y + source.h * tile.row / rows,
         source.w / columns,
         source.h / rows,
-        left - gap / 2,
-        top - gap / 2,
-        tileWidth + gap,
-        tileHeight + gap,
+        tile.left - gap / 2,
+        tile.top - gap / 2,
+        tile.width + gap,
+        tile.height + gap,
       );
       context.restore();
     };
@@ -127,33 +151,21 @@ function HeroImageShift({ images }) {
     const draw = (now) => {
       if (!width || !height || !previousImage || !nextImage) return;
       context.clearRect(0, 0, width, height);
-      context.drawImage(previousImage, ...Object.values(crop(previousImage)), 0, 0, width, height);
+      const previousCrop = crop(previousImage);
+      context.drawImage(previousImage, previousCrop.x, previousCrop.y, previousCrop.w, previousCrop.h, 0, 0, width, height);
 
-      if (firstFrame || media.matches || awaitableImages.length < 2) {
-        context.drawImage(previousImage, ...Object.values(crop(previousImage)), 0, 0, width, height);
-        return;
-      }
-
-      if (transitionStarted > now) return;
+      if (media.matches || awaitableImages.length < 2 || transitionStarted > now) return;
       if (!transitionStarted) transitionStarted = now;
-      const elapsed = now - transitionStarted;
-      const cycle = Math.min(1, elapsed / 2200);
-      const columns = width < 600 ? 21 : 30;
-      const rows = width < 600 ? 27 : 30;
+      const cycle = Math.min(1, (now - transitionStarted) / 2200);
+      const nextCrop = crop(nextImage);
+      context.drawImage(nextImage, nextCrop.x, nextCrop.y, nextCrop.w, nextCrop.h, 0, 0, width, height);
 
-      context.drawImage(nextImage, ...Object.values(crop(nextImage)), 0, 0, width, height);
-
-      for (let row = 0; row < rows; row += 1) {
-        for (let column = 0; column < columns; column += 1) {
-          const horizontalPosition = column / Math.max(1, columns - 1);
-          const rowWave = Math.sin(row / Math.max(1, rows - 1) * Math.PI) * 0.055;
-          const localProgress = ease((cycle - horizontalPosition * 0.72 - rowWave) / 0.28);
-          if (localProgress >= 1) continue;
-          context.save();
-          context.globalAlpha = 1 - localProgress;
-          drawWaveTile(previousImage, column, row, columns, rows, localProgress);
-          context.restore();
-        }
+      for (const tile of tiles) {
+        const localProgress = ease((cycle - tile.horizontalPosition * 0.72 - tile.rowWave) / 0.28);
+        if (localProgress >= 1) continue;
+        context.globalAlpha = 1 - localProgress;
+        drawWaveTile(previousImage, previousCrop, tile, localProgress);
+        context.globalAlpha = 1;
       }
 
       if (cycle >= 1) {
@@ -174,11 +186,19 @@ function HeroImageShift({ images }) {
       previousImage = awaitableImages[0];
       nextImage = awaitableImages[1] || awaitableImages[0];
       resize();
-      firstFrame = false;
       if (media.matches || awaitableImages.length < 2) return;
+
       const animate = (now) => {
         if (!running) return;
-        draw(now);
+        if (media.matches) {
+          draw(now);
+          frame = 0;
+          return;
+        }
+        if (now - lastFrame >= 1000 / 30) {
+          draw(now);
+          lastFrame = now;
+        }
         if (transitionStarted > now) {
           frame = 0;
           transitionTimer = window.setTimeout(() => {
@@ -188,6 +208,18 @@ function HeroImageShift({ images }) {
           return;
         }
         frame = window.requestAnimationFrame(animate);
+      };
+      const onMotionPreferenceChange = () => {
+        if (media.matches) {
+          window.cancelAnimationFrame(frame);
+          window.clearTimeout(transitionTimer);
+          frame = 0;
+          transitionTimer = 0;
+          draw(performance.now());
+        } else if (!frame) {
+          transitionStarted = performance.now();
+          frame = window.requestAnimationFrame(animate);
+        }
       };
       const onScroll = () => {
         if (frame) window.cancelAnimationFrame(frame);
@@ -202,8 +234,12 @@ function HeroImageShift({ images }) {
       };
       window.addEventListener('scroll', onScroll, { passive: true });
       removeScrollListener = () => window.removeEventListener('scroll', onScroll);
+      media.addEventListener('change', onMotionPreferenceChange);
+      removeMediaListener = () => media.removeEventListener('change', onMotionPreferenceChange);
       frame = window.requestAnimationFrame(animate);
-    }).catch(() => undefined);
+    }).catch((imageError) => {
+      console.error('Could not initialize the homepage hero effect.', imageError);
+    });
 
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
@@ -214,6 +250,7 @@ function HeroImageShift({ images }) {
       window.clearTimeout(transitionTimer);
       window.clearTimeout(scrollTimer);
       removeScrollListener?.();
+      removeMediaListener?.();
       observer.disconnect();
       window.removeEventListener('resize', resize);
     };
