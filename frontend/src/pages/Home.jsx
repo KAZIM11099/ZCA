@@ -55,8 +55,6 @@ function HeroImageShift({ images }) {
     let tiles = [];
     let frame = 0;
     let transitionTimer = 0;
-    let scrollTimer = 0;
-    let removeScrollListener = null;
     let removeMediaListener = null;
     let active = 0;
     let transitionStarted = 0;
@@ -221,19 +219,6 @@ function HeroImageShift({ images }) {
           frame = window.requestAnimationFrame(animate);
         }
       };
-      const onScroll = () => {
-        if (frame) window.cancelAnimationFrame(frame);
-        frame = 0;
-        window.clearTimeout(transitionTimer);
-        transitionTimer = 0;
-        window.clearTimeout(scrollTimer);
-        scrollTimer = window.setTimeout(() => {
-          scrollTimer = 0;
-          if (running && !frame) frame = window.requestAnimationFrame(animate);
-        }, 140);
-      };
-      window.addEventListener('scroll', onScroll, { passive: true });
-      removeScrollListener = () => window.removeEventListener('scroll', onScroll);
       media.addEventListener('change', onMotionPreferenceChange);
       removeMediaListener = () => media.removeEventListener('change', onMotionPreferenceChange);
       frame = window.requestAnimationFrame(animate);
@@ -248,8 +233,6 @@ function HeroImageShift({ images }) {
       running = false;
       window.cancelAnimationFrame(frame);
       window.clearTimeout(transitionTimer);
-      window.clearTimeout(scrollTimer);
-      removeScrollListener?.();
       removeMediaListener?.();
       observer.disconnect();
       window.removeEventListener('resize', resize);
