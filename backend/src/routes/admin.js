@@ -85,7 +85,6 @@ const variantSchema = z.object({
 const productSchema = z.object({
   name: z.string().trim().min(2).max(191),
   slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(191),
-  sku: z.string().trim().min(2).max(191),
   description: z.string().max(10000).optional().nullable(),
   material: z.string().max(191).optional().nullable(),
   careInstructions: z.string().max(10000).optional().nullable(),
