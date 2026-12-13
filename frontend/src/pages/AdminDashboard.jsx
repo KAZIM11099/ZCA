@@ -228,6 +228,8 @@ export default function AdminDashboard() {
   const [selectedContactMessage, setSelectedContactMessage] = useState(null);
   const [replyQuote, setReplyQuote] = useState(null);
   const requestSequence = useRef(0);
+  const userLoadedRef = useRef(false);
+  const userLoadPromiseRef = useRef(null);
 
   const section = location.pathname.replace(/\/+$/, '').split('/')[2] || 'overview';
   const data = getSectionPayload(loadedData, section);
@@ -245,9 +247,26 @@ export default function AdminDashboard() {
     const sequence = ++requestSequence.current;
     setError('');
     try {
-      const current = await getData('/auth/me');
+      if (!userLoadedRef.current) {
+        if (!userLoadPromiseRef.current) {
+          userLoadPromiseRef.current = getData('/auth/me');
+        }
+        const userLoadPromise = userLoadPromiseRef.current;
+        try {
+          const current = await userLoadPromise;
+          userLoadedRef.current = true;
+          setUser(current.user);
+        } catch (requestError) {
+          if (userLoadPromiseRef.current === userLoadPromise) {
+            userLoadPromiseRef.current = null;
+          }
+          throw requestError;
+        }
+        if (userLoadPromiseRef.current === userLoadPromise) {
+          userLoadPromiseRef.current = null;
+        }
+      }
       if (sequence !== requestSequence.current) return;
-      setUser(current.user);
       const supportedSections = ['products', 'collections', 'reviews', 'categories', 'orders', 'custom-products', 'customers', 'custom-designs', 'quotes', 'contact-messages', 'newsletter-subscribers', 'audit-logs'];
       if (section === 'inventory') {
         navigate('/admin', { replace: true });
