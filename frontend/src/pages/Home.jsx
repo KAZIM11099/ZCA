@@ -7,6 +7,7 @@ import { api, getData } from '../lib/api.js';
 
 const defaultHeroImages = ['/custom-teaser-tshirt.png'];
 const heroImage = defaultHeroImages[0];
+const heroImageCacheVersion = 2;
 const collectionImages = ['/custom-teaser-tshirt.png'];
 const promises = [
   { title: 'Explore the catalog', copy: 'Review the products and options currently listed in the store.', note: 'Browse available pieces' },
@@ -129,7 +130,8 @@ function HeroImageShift({ images }) {
       context.save();
       context.translate(tile.centerX, tile.centerY);
       context.rotate((tile.column + tile.row) % 2 ? wave * 0.24 : -wave * 0.24);
-      context.scale(1 + wave * 0.12, 1 + wave * 0.12);
+      const tileScale = (1 - progress) * (1 + wave * 0.12);
+      context.scale(tileScale, tileScale);
       context.translate(-tile.centerX, -tile.centerY);
       context.shadowColor = `rgba(10, 12, 8, ${wave * 0.32})`;
       context.shadowBlur = wave * 16;
@@ -163,9 +165,7 @@ function HeroImageShift({ images }) {
       for (const tile of tiles) {
         const localProgress = ease((cycle - tile.horizontalPosition * 0.72 - tile.rowWave) / 0.28);
         if (localProgress >= 1) continue;
-        context.globalAlpha = 1 - localProgress;
         drawWaveTile(previousImage, previousCrop, tile, localProgress);
-        context.globalAlpha = 1;
       }
 
       if (cycle >= 1) {
@@ -346,7 +346,7 @@ export default function Home() {
       .then((items) => {
         if (!active || !Array.isArray(items) || !items.length) return;
         const baseUrl = api.defaults.baseURL.replace(/\/$/, '');
-        setHeroSlides(items.map((item) => `${baseUrl}${item.src}`));
+        setHeroSlides(items.map((item) => `${baseUrl}${item.src}?v=${heroImageCacheVersion}`));
       })
       .catch((requestError) => {
         console.error('Could not load homepage hero images; using the default images.', requestError);
