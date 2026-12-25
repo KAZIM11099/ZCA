@@ -40,9 +40,9 @@ function createRedisStore(name) {
 function fieldKeyGenerator(field, normalize) {
   return (req) => {
     const value = (field === 'email' && req.rateLimitEmail) || req.body?.[field];
-    if (typeof value !== 'string' || !value.trim()) return `missing:${req.ip}`;
+    if (typeof value !== 'string' || !value.trim()) return `${field}:missing`;
     const normalizedValue = normalize(value);
-    if (!normalizedValue) return `missing:${req.ip}`;
+    if (!normalizedValue) return `${field}:missing`;
     const key = createHash('sha256').update(normalizedValue).digest('hex');
     return `${field}:${key}`;
   };

@@ -104,7 +104,7 @@ const passwordResetTokenLimiter = createRateLimiter('password-reset-submit-token
   limit: 5,
   keyGenerator: (req) => {
     const token = req.body?.token;
-    if (typeof token !== 'string' || !token) return `missing:${req.ip}`;
+    if (typeof token !== 'string' || !token) return 'token:missing';
     return `token:${createHash('sha256').update(token).digest('hex')}`;
   },
   message: { success: false, error: { message: 'Too many attempts. Please request a new reset link later.' } },
