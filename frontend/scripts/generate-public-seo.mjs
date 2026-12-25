@@ -59,9 +59,30 @@ for (const crawler of aiCrawlers) {
 if (siteUrl) robotsGroups.push(`Sitemap: ${siteUrl}/sitemap.xml`);
 await writeFile(resolve(publicDirectory, 'robots.txt'), `${robotsGroups.join('\n')}\n`, 'utf8');
 
+const formatFactValue = (value) => {
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) {
+    return value.map((entry) => {
+      if (typeof entry === 'string') return entry;
+      if (!entry || typeof entry !== 'object') return String(entry);
+      if (entry.name) return entry.gsm ? `${entry.name} (${entry.gsm} GSM)` : entry.name;
+      if (entry.slug && entry.name) return entry.name;
+      return Object.values(entry).filter((item) => item !== null && item !== undefined).join(' — ');
+    }).join('; ');
+  }
+  if (value && typeof value === 'object') {
+    return Object.entries(value)
+      .filter(([, entry]) => entry !== null && entry !== undefined)
+      .map(([key, entry]) => `${key}: ${Array.isArray(entry) ? entry.join(', ') : entry}`)
+      .join('; ');
+  }
+  return '';
+};
+
 const knownFacts = Object.entries(businessFacts)
   .filter(([, value]) => value !== null && value !== undefined)
-  .map(([key, value]) => `- ${key}: ${Array.isArray(value) ? value.join(', ') : value}`);
+  .map(([key, value]) => `- ${key}: ${formatFactValue(value)}`)
+  .filter((line) => !line.endsWith(': '));
 const links = publicPaths.map((path) => `- [${path === '/' ? 'Home' : path.slice(1).replaceAll('/', ' — ')}](${siteUrl}${path})`);
 const summary = [
   '# ZAVIKOO Custom Atelier',

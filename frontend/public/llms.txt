@@ -14,10 +14,10 @@
 - whatsapp: +92 335 2794601
 - instagramUrl: https://www.instagram.com/zavikoocustomatelier/
 - tiktokUrl: https://www.tiktok.com/@zavikoo.custom.at
-- fabrics: [object Object], [object Object]
-- garmentTypes: [object Object], [object Object]
-- printMethods: [object Object], [object Object]
-- deliveryDays: [object Object]
+- fabrics: Heavyweight cotton; Thick winter fleece
+- garmentTypes: Oversized drop-shoulder graphic T-shirt; Winter pullover hoodie
+- printMethods: DTF printing; Heat-applied embroidery patches
+- deliveryDays: karachi: About 5–7 working days after order confirmation; otherCities: About 5–7 working days after order confirmation
 - shippingFeePkr: 0
 - freeShippingThresholdPkr: 0
 - codAvailable: true
@@ -25,7 +25,7 @@
 - returnConditions: Ready-made items may be exchanged within 7 days of delivery if unworn, unwashed, undamaged, and with tags and original packaging.
 - exchangePolicy: Ready-made items are eligible for exchange only. The customer pays the delivery charge for the exchange. Errors or defects are resolved at no cost to the customer.
 - customReturnPolicy: Customised items cannot be returned or exchanged for change of mind. Errors or defects on the studio’s side are corrected.
-- artworkRequirements: [object Object]
+- artworkRequirements: formats: JPG, JPEG, PNG, WebP; maxMb: 5
 - paymentMethods: Cash on Delivery
 
 ## Pages
